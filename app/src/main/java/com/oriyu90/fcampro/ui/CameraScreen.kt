@@ -1684,6 +1684,7 @@ fun CameraScreen(
                         showControls = false,
                     )
                 }
+            }
 
             if (!proMode) {
             CameraOverlay(
