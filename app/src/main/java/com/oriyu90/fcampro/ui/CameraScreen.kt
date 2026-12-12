@@ -1550,7 +1550,12 @@ fun CameraScreen(
         }
 
         @Composable
-        fun ProPanelColumn(modifier: Modifier, showShutter: Boolean, showToolbar: Boolean) {
+        fun ProPanelColumn(
+            modifier: Modifier,
+            showShutter: Boolean,
+            showToolbar: Boolean,
+            showControls: Boolean = true,
+        ) {
             Column(
                 modifier =
                     modifier.background(Color.Black)
@@ -1574,11 +1579,13 @@ fun CameraScreen(
                         vertical = false,
                     )
                 }
-                Box(
-                    Modifier.fillMaxWidth().weight(1f)
-                        .verticalScroll(rememberScrollState())
-                ) {
-                    ProControlArea(shared, proItem)
+                if (showControls) {
+                    Box(
+                        Modifier.fillMaxWidth().weight(1f)
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        ProControlArea(shared, proItem)
+                    }
                 }
                 ProProfileDock(shared)
                 IphoneModeTabs(shared)
@@ -1631,12 +1638,12 @@ fun CameraScreen(
                     )
                 }
             } else if (proMode && proLandscape) {
-                // Landscape: slim icon strip in the left gap.
+                // Landscape manual workspace: keep the live exposure readout
+                // above the viewfinder and place the selected adjustment area
+                // directly below it. The right dock retains profiles, modes,
+                // shutter and toolbar; no camera controls or state are changed.
                 Row(Modifier.fillMaxSize()) {
                     Column(
-                        // Two columns keep all eight controls reachable on short
-                        // landscape displays (the former one-column rail clipped
-                        // MIC and PRF on Xperia 1).
                         Modifier.width(if (compact) 196.dp else 212.dp).fillMaxHeight()
                             .background(Color.Black)
                             .windowInsetsPadding(WindowInsets.safeDrawing),
@@ -1651,28 +1658,32 @@ fun CameraScreen(
                         )
                     }
                     Column(
-                        Modifier.weight(if (compact) 1f else 1.25f),
+                        Modifier.weight(if (compact) 1.35f else 1.5f).fillMaxHeight(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        // Reserved summary row: the aspect box alone would take
-                        // the full height and squeeze the summary to 0px.
+                        ProSummaryLine(shared, Modifier.fillMaxWidth().padding(top = 4.dp))
                         AspectFitPreviewFrame(
-                            modifier = Modifier.fillMaxWidth().weight(1f).padding(vertical = 12.dp),
+                            modifier = Modifier.fillMaxWidth().weight(1f).padding(vertical = 4.dp),
                         ) {
                             PreviewSurface(Modifier.fillMaxSize())
                             PreviewDecor()
                             ProStatusTexts(shared, Modifier.align(Alignment.TopStart))
                             ProLensTexts(shared, Modifier.align(Alignment.CenterEnd))
                         }
-                        ProSummaryLine(shared, Modifier.padding(bottom = 4.dp))
+                        Box(
+                            Modifier.fillMaxWidth().height(116.dp)
+                                .verticalScroll(rememberScrollState())
+                        ) {
+                            ProControlArea(shared, proItem)
+                        }
                     }
                     ProPanelColumn(
                         modifier = Modifier.fillMaxHeight().weight(1f),
                         showShutter = true,
                         showToolbar = true,
+                        showControls = false,
                     )
                 }
-            }
 
             if (!proMode) {
             CameraOverlay(
