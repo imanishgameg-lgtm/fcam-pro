@@ -30,6 +30,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -321,20 +322,24 @@ internal fun ProControlArea(s: SharedActions, active: ProItem?, modifier: Modifi
         when (active) {
             ProItem.ISO -> {
                 val range = caps?.isoRange ?: 50..3200
-                ProChoices(
-                    choices = listOf(null) + ProControlPresets.isoValues(range),
+                ProFineSlider(
+                    values = remember(range) { ProControlPresets.isoFineValues(range) },
                     selected = s.settings.iso,
-                    label = { it?.toString() ?: stringResource(R.string.value_auto) },
-                    onSelect = { value -> if (value == null) s.viewModel.clearExposureManual() else s.viewModel.updateManualSettings(value, s.settings.shutterSpeedNs, s.settings.focusDistance, s.settings.whiteBalanceMode) },
+                    start = ManualExposure.defaultIso(range),
+                    label = { it.toString() },
+                    onAuto = { s.viewModel.clearExposureManual() },
+                    onSelect = { value -> s.viewModel.updateManualSettings(value, s.settings.shutterSpeedNs, s.settings.focusDistance, s.settings.whiteBalanceMode) },
                 )
             }
             ProItem.SHUTTER -> {
                 val range = caps?.exposureRangeNs ?: 125_000L..1_000_000_000L
-                ProChoices(
-                    choices = listOf(null) + ProControlPresets.shutterValues(range),
+                ProFineSlider(
+                    values = remember(range) { ProControlPresets.shutterFineValues(range) },
                     selected = s.settings.shutterSpeedNs,
-                    label = { it?.let(ProControlPresets::shutterText) ?: stringResource(R.string.value_auto) },
-                    onSelect = { value -> if (value == null) s.viewModel.clearExposureManual() else s.viewModel.updateManualSettings(s.settings.iso, value, s.settings.focusDistance, s.settings.whiteBalanceMode) },
+                    start = ManualExposure.defaultShutterNs(range),
+                    label = ProControlPresets::shutterText,
+                    onAuto = { s.viewModel.clearExposureManual() },
+                    onSelect = { value -> s.viewModel.updateManualSettings(s.settings.iso, value, s.settings.focusDistance, s.settings.whiteBalanceMode) },
                 )
             }
             ProItem.FOCUS -> {
@@ -387,6 +392,41 @@ internal fun ProControlArea(s: SharedActions, active: ProItem?, modifier: Modifi
                 onSelect = { if (it != s.settings.audioChannels) s.viewModel.cycleAudioChannels() },
             )
         }
+    }
+}
+
+/** Auto chip plus a slider and -/+ buttons that move exactly one value at a time. */
+@Composable
+private fun <T : Comparable<T>> ProFineSlider(
+    values: List<T>,
+    selected: T?,
+    start: T,
+    label: (T) -> String,
+    onAuto: () -> Unit,
+    onSelect: (T) -> Unit,
+) {
+    val current = selected ?: start
+    val index = values.indexOfFirst { it >= current }.let { if (it < 0) values.lastIndex else it }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(
+            selected = selected == null,
+            onClick = onAuto,
+            label = { Text(stringResource(R.string.value_auto), maxLines = 1) },
+            colors = proFilterChipColors(),
+        )
+        TextButton(enabled = index > 0, onClick = { onSelect(values[index - 1]) }) {
+            Text("\u2212", color = ProAccent, style = MaterialTheme.typography.headlineSmall)
+        }
+        Slider(
+            value = index.toFloat(),
+            onValueChange = { onSelect(values[it.roundToInt().coerceIn(0, values.lastIndex)]) },
+            valueRange = 0f..values.lastIndex.coerceAtLeast(1).toFloat(),
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(enabled = index < values.lastIndex, onClick = { onSelect(values[index + 1]) }) {
+            Text("+", color = ProAccent, style = MaterialTheme.typography.headlineSmall)
+        }
+        Text(label(values[index]), color = Color.White, style = MaterialTheme.typography.titleSmall)
     }
 }
 
@@ -663,6 +703,16 @@ internal object ProControlPresets {
     fun shutterValues(range: LongRange): List<Long> {
         val fractional = shutterDenominators.map { 1_000_000_000L / it }
         val long = listOf(2_000_000_000L, 4_000_000_000L, 8_000_000_000L, 15_000_000_000L, 30_000_000_000L)
+        return (listOf(range.first) + (fractional + long).filter { it in range } + range.last).distinct().sorted()
+    }
+
+    /** Every whole ISO number the camera reports. */
+    fun isoFineValues(range: IntRange): List<Int> = range.toList()
+
+    /** Every 1/N shutter speed, then the long exposures, limited to the camera's range. */
+    fun shutterFineValues(range: LongRange): List<Long> {
+        val fractional = (8000 downTo 2).map { 1_000_000_000L / it }
+        val long = listOf(1L, 2L, 4L, 8L, 15L, 30L).map { it * 1_000_000_000L }
         return (listOf(range.first) + (fractional + long).filter { it in range } + range.last).distinct().sorted()
     }
 
